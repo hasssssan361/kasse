@@ -1,7 +1,8 @@
 // Kassen-Oberfläche. Wichtig: Diese Oberfläche protokolliert NICHTS selbst – jede Aktion geht an den
 // Rechenkern im Gerät, der Änderung und Protokolleintrag gemeinsam speichert. Ohne dessen Bestätigung
 // wird nichts als gebucht angezeigt.
-import { $, $$, esc, euro, fmtTime, fmtDT, h, Api, toast, modal, confirmDialog, debounce, parseEuro, uuid, registerOffline, APP_VERSION, licenseGate } from '../shared/core.js';
+import { $, $$, esc, euro, fmtTime, fmtDT, h, Api, toast, modal, confirmDialog, debounce, parseEuro, uuid, registerOffline, APP_VERSION, licenseGate, licenseWarning } from '../shared/core.js';
+let LIC = null; // Lizenzstand dieses Geräts (für die Ablauf-Warnung)
 import { invoiceHtml } from '../shared/invoice.js';
 import { planSvg, spots } from '../shared/plan.js';
 
@@ -76,6 +77,7 @@ function showLogin(msg) {
     <div class="login-err" id="lerr">${esc(msg || '')}</div>
     <a class="btn ghost admin-link" href="../admin/">Admin-Bereich</a>
     <div id="install"></div>
+    ${(() => { const w = licenseWarning(LIC); return w ? `<div class="notice ${w.urgent ? 'danger' : ''}" style="margin-top:12px">${esc(w.text)} Bitte den Inhaber informieren.</div>` : ''; })()}
     <div class="muted small" style="text-align:center;margin-top:10px">Version ${APP_VERSION}</div></div></div>`;
   renderInstall();
   const disp = () => {
@@ -865,4 +867,4 @@ function pinDialog() {
 
 // ---- Los geht's -------------------------------------------------------------------
 // Erst Lizenz prüfen (Freischaltung pro Gerät), dann Anmeldung
-licenseGate(api).then(() => { if (api.token) start(); else showLogin(); });
+licenseGate(api).then((st) => { LIC = st; if (api.token) start(); else showLogin(); });

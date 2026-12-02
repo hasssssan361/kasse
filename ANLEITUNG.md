@@ -1,6 +1,6 @@
 # Kasse – Anleitung
 
-**Version 1.0.2**
+**Version 1.1.0**
 
 Manipulationsgeschütztes Kassensystem als **App für ein Android-Tablet oder -Smartphone**.
 Alles läuft **im Gerät**: kein Server, kein Laptop, kein Fernzugang, im Betrieb **kein Internet nötig**, **kostenlos**.
@@ -129,7 +129,7 @@ Von Hand (z. B. wenn der Hinweis nicht kommt):
 3. Die App **ganz schließen**: Übersicht der geöffneten Apps öffnen (□-Taste oder vom unteren Rand nach oben
    wischen) und die Kasse wegwischen.
 4. Die Kasse **erneut öffnen**.
-5. **Prüfen:** Unten auf dem Anmeldebildschirm steht die Versionsnummer (z. B. **„Version 1.0.2“**),
+5. **Prüfen:** Unten auf dem Anmeldebildschirm steht die Versionsnummer (z. B. **„Version 1.1.0“**),
    im Admin-Bereich links unten „App-Version …“.
 
 Steht dort noch die alte Version: Schritte 2–4 wiederholen.
@@ -137,7 +137,7 @@ Steht dort noch die alte Version: Schritte 2–4 wiederholen.
 **Tipp:** Updates am besten außerhalb der Öffnungszeiten einspielen und vorher offene Tische abrechnen.
 Nötig ist das nicht – offene Tische bleiben auch beim Update erhalten.
 
-## Funktionen im Überblick (Version 1.0.2)
+## Funktionen im Überblick (Version 1.1.0)
 
 ### Auslieferung, Freischaltung und Ersteinrichtung
 - Die Kasse wird **leer** ausgeliefert (keine Artikel, Tische oder Mitarbeiter).
@@ -150,6 +150,17 @@ Nötig ist das nicht – offene Tische bleiben auch beim Update erhalten.
   - Löscht man die App-Daten oder setzt das Gerät zurück, entsteht eine neue Kennung, und das Gerät muss neu freigeschaltet werden.
   - Eine Lizenz kann befristet sein („Gültig bis“). Nach Ablauf sperrt die Kasse, bis ein neuer Code eingegeben wird.
     Die Daten bleiben erhalten. Neuen Code eingeben: Verwaltung → „Gerät & Übertragung“.
+- **Warnung vor Ablauf:** Bei befristeten Lizenzen erscheint ab **14 Tagen vor Ablauf** ein Hinweis, im Admin-Bereich oben
+  (mit Link „Neuen Freischaltcode eingeben“) und auf dem Anmeldebildschirm der Kasse. Ab 3 Tagen vorher ist er rot.
+  Einen neuen Code kann man jederzeit vor Ablauf eingeben, dann gibt es keine Unterbrechung.
+- **Administrator-PIN vergessen:** Im Admin-Bereich auf dem Anmeldebildschirm **„PIN vergessen?“** antippen.
+  1. Gerätekennung und Anfragenummer an den Anbieter schicken („Kopieren“ oder „Senden …“).
+  2. Den erhaltenen **Notfall-Code** einfügen und „Code prüfen“ tippen.
+  3. Das Administrator-Konto wählen und eine neue PIN festlegen.
+
+  Der Notfall-Code gilt nur für dieses Gerät und nur einmal. Gesperrte oder deaktivierte Admin-Konten werden dabei
+  wieder freigegeben. Der Vorgang steht im Protokoll („Admin-PIN per Notfall-Code zurückgesetzt“).
+  Vergessene PINs von Mitarbeitern setzt der Administrator wie gewohnt unter Verwaltung → Benutzer neu.
 - **Ersteinrichtung:** Direkt nach der Freischaltung einmalig die eigenen Admin-Zugangsdaten festlegen
   (Personalnummer, Name, PIN). Später ist alles unter Verwaltung → Benutzer änderbar.
 - **Für den Anbieter:** Freischaltcodes entstehen mit dem Freischalt-Werkzeug im Ordner `kassen-lizenz`. Der Ordner liegt

@@ -3,6 +3,7 @@ import { one, all, run, tx } from './db.js';
 import { logEvent } from './audit.js';
 import { DEFAULT_ROLES, hashPin, checkPin, validatePin, requirePerm } from './auth.js';
 import { nowIso, fail, int, str } from './util.js';
+import { verifyResetCode, newResetRequestNo } from './license.js';
 
 const SYSTEM = { user: null, device: 'Kassengerät' };
 
@@ -88,5 +89,29 @@ export function completeSetup(b) {
       details: { pin_festgelegt: true },
     });
     return { ok: true, personal_nr, name };
+  });
+}
+
+// ---- Admin-PIN vergessen: Zurücksetzen mit Notfall-Code des Anbieters ------------------------
+export async function pinResetCheck(code) {
+  await verifyResetCode(code);
+  return { admins: all("SELECT personal_nr, name, active FROM users WHERE role='admin' ORDER BY personal_nr") };
+}
+export async function pinReset(b) {
+  const p = await verifyResetCode(b.code);
+  const u = one("SELECT * FROM users WHERE role='admin' AND personal_nr=?", int(b.personal_nr, 'Personalnummer'));
+  if (!u) fail(404, 'Kein Administrator mit dieser Personalnummer');
+  const pin = validatePin(b.pin, 'admin');
+  if (String(b.pin2 ?? '') !== pin) fail(400, 'Die beiden PINs stimmen nicht überein');
+  return tx(() => {
+    run('UPDATE users SET pin_hash=?, failed_logins=0, locked_until=NULL, active=1 WHERE id=?', hashPin(pin), u.id);
+    newResetRequestNo(); // Code ist damit verbraucht
+    logEvent({ user: { id: u.id, name: u.name, role: 'admin' }, device: 'Kassengerät' }, {
+      type: 'ADMIN_PIN_RESET', category: 'admin', reason: 'Admin-PIN vergessen – Notfall-Code des Anbieters',
+      before: { personal_nr: u.personal_nr, name: u.name, aktiv: !!u.active, gesperrt: !!u.locked_until },
+      after: { personal_nr: u.personal_nr, name: u.name, aktiv: true, pin_neu: true },
+      details: { anfragenummer: p.n, code_ausgestellt: p.t || null },
+    });
+    return { ok: true, personal_nr: u.personal_nr, name: u.name };
   });
 }

@@ -1,6 +1,6 @@
 // Administrator-Dashboard: eigenständige Anwendung, eigene Anmeldung, nur lesender Zugriff auf das
 // Protokoll (es gibt keine Funktion zum Ändern oder Löschen von Protokolleinträgen).
-import { $, $$, esc, euro, num, fmtTime, fmtDT, fmtDate, todayStr, h, Api, toast, modal, confirmDialog, debounce, parseEuro, registerOffline, APP_VERSION, licenseGate } from '../shared/core.js';
+import { $, $$, esc, euro, num, fmtTime, fmtDT, fmtDate, todayStr, h, Api, toast, modal, confirmDialog, debounce, parseEuro, registerOffline, APP_VERSION, licenseGate, licenseWarning } from '../shared/core.js';
 import { invoiceHtml } from '../shared/invoice.js';
 import { planEditor } from './plan-editor.js';
 import { deviceTab } from './transfer-ui.js';
@@ -26,6 +26,7 @@ const TITLES = { live: 'Live', warnungen: 'Warnungen', protokoll: 'Protokoll', l
 let ME = null;
 let META = null;
 let PERMS = [];
+let LIC = null; // Lizenzstand dieses Geräts (für die Ablauf-Warnung)
 const can = (p) => PERMS.includes(p);
 let liveFeedPaused = false;
 
@@ -76,6 +77,41 @@ function describe(e) {
 }
 
 // ---- Anmeldung -------------------------------------------------------------------
+// Admin-PIN vergessen: Gerätekennung + Anfragenummer an den Anbieter → Notfall-Code → neue PIN.
+// Der Code gilt nur für dieses Gerät und diese eine Anfrage; das Zurücksetzen wird protokolliert.
+async function pinResetFlow(onDone) {
+  let info;
+  try { info = (await api.raw('GET', '/api/pin-reset')).body; } catch (e) { return toast(e.message, 'error'); }
+  const msg = `PIN-Notfall Kasse\nGerätekennung: ${info.device_id}\nAnfragenummer: ${info.request_no}`;
+  const body = h(`<div>
+    <p style="margin-top:0">Schicken Sie diese beiden Angaben an Ihren Anbieter. Sie erhalten einen <b>Notfall-Code</b>, mit dem Sie eine neue
+      Administrator-PIN festlegen können. Der Code gilt nur für dieses Gerät und nur einmal.</p>
+    <div class="fields"><div><div class="small muted">Gerätekennung</div><b class="mono" style="font-size:16px">${esc(info.device_id)}</b></div>
+      <div><div class="small muted">Anfragenummer</div><b class="mono" style="font-size:16px">${esc(info.request_no)}</b></div></div>
+    <div class="row" style="margin:10px 0 14px"><button class="btn sm" type="button" id="rcopy">Kopieren</button><button class="btn sm" type="button" id="rshare">Senden …</button></div>
+    <label class="field">Notfall-Code<textarea id="rcode" rows="4" spellcheck="false" autocapitalize="off" placeholder="Notfall-Code hier einfügen"></textarea></label></div>`);
+  $('#rcopy', body).addEventListener('click', async () => { try { await navigator.clipboard.writeText(msg); toast('Kopiert', 'ok'); } catch { toast('Bitte abschreiben', 'error'); } });
+  $('#rshare', body).addEventListener('click', async () => {
+    if (navigator.share) { try { await navigator.share({ text: msg }); } catch {} } else location.href = `mailto:?subject=${encodeURIComponent('PIN-Notfall Kasse')}&body=${encodeURIComponent(msg)}`;
+  });
+  modal({ title: 'Administrator-PIN vergessen', body, actions: [{ label: 'Abbrechen' }, { label: 'Code prüfen', kind: 'primary', onClick: async () => {
+    const code = $('#rcode', body).value.trim();
+    if (!code) throw new Error('Bitte den Notfall-Code einfügen');
+    const chk = (await api.raw('POST', '/api/pin-reset/check', { code })).body;
+    const b2 = h(`<div><p style="margin-top:0">Der Notfall-Code ist gültig. Wählen Sie das Administrator-Konto und legen Sie eine neue PIN fest.</p>
+      <div class="fields" style="grid-template-columns:1fr">
+        <label class="field">Administrator<select id="radm">${chk.admins.map((a) => `<option value="${a.personal_nr}">Nr. ${a.personal_nr} – ${esc(a.name)}${a.active ? '' : ' (deaktiviert)'}</option>`).join('')}</select></label>
+        <label class="field">Neue PIN (6–12 Ziffern)<input type="password" inputmode="numeric" id="rp1" autocomplete="new-password"></label>
+        <label class="field">Neue PIN wiederholen<input type="password" inputmode="numeric" id="rp2" autocomplete="new-password"></label></div></div>`);
+    modal({ title: 'Neue Administrator-PIN', body: b2, actions: [{ label: 'Abbrechen' }, { label: 'Neue PIN speichern', kind: 'primary', onClick: async () => {
+      const nr = Number($('#radm', b2).value);
+      await api.raw('POST', '/api/pin-reset', { code, personal_nr: nr, pin: $('#rp1', b2).value, pin2: $('#rp2', b2).value });
+      toast(`Neue PIN gespeichert – bitte mit Nr. ${nr} anmelden`, 'ok', 6000);
+      onDone?.(nr);
+    } }] });
+  } }] });
+}
+
 function showLogin(msg) {
   api.closeStream();
   app.innerHTML = `<div class="login"><form class="login-card" id="lf"><h1>Admin-Bereich</h1>
@@ -83,8 +119,10 @@ function showLogin(msg) {
     <label class="field">Personalnummer<input type="text" inputmode="numeric" id="nr" autocomplete="username" required></label>
     <label class="field">PIN<input type="password" inputmode="numeric" id="pin" autocomplete="current-password" required></label>
     <button class="btn primary" type="submit">Anmelden</button><div class="err" id="err">${esc(msg || '')}</div>
-    <a class="btn ghost" href="../kasse/">Zurück zur Kasse</a></form></div>`;
+    <a class="btn ghost" href="../kasse/">Zurück zur Kasse</a>
+    <button class="btn ghost" type="button" id="forgot">PIN vergessen?</button></form></div>`;
   $('#nr').focus();
+  $('#forgot').addEventListener('click', () => pinResetFlow((nr) => { $('#nr').value = nr; $('#pin').value = ''; $('#pin').focus(); }));
   $('#lf').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -124,6 +162,9 @@ async function start() {
     ${NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l]) => `<a href="#${k}" data-v="${k}">${l}${k === 'warnungen' ? '<span class="badge danger hidden" id="abadge"></span>' : ''}</a>`).join('')}`).join('')}
     <div class="foot"><span>${esc(ME.name)} · ${esc(ME.role)}</span><span>App-Version ${APP_VERSION}</span><label class="row small"><input type="checkbox" id="sound" checked> Ton bei Storno</label>
     <button class="btn sm" id="pinbtn">PIN ändern</button><button class="btn sm" id="logout">Abmelden und zur Kasse</button></div></aside><main class="content" id="content"></main></div>`;
+  // Lizenz läuft bald ab → Hinweisleiste oben (mit Link zum Eingeben eines neuen Codes)
+  const lw = licenseWarning(LIC);
+  if (lw) $('.layout').before(h(`<div class="notice ${lw.urgent ? 'danger' : ''} licwarn">${esc(lw.text)} ${can('manage') ? '<a href="#verwaltung?tab=geraet">Neuen Freischaltcode eingeben</a>' : ''}</div>`));
   $('#pinbtn').addEventListener('click', () => modal({
     title: 'PIN ändern',
     body: `<p class="muted" style="margin-top:0">Administrator-PIN: mindestens 6 Ziffern. Nicht weitergeben.</p>
@@ -976,4 +1017,4 @@ VIEWS.integritaet = async (el) => {
 };
 
 // Erst Lizenz prüfen (Freischaltung pro Gerät), dann Anmeldung
-licenseGate(api).then(() => { if (api.token) start(); else showLogin(); });
+licenseGate(api).then((st) => { LIC = st; if (api.token) start(); else showLogin(); });

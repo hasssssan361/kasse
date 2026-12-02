@@ -1,6 +1,6 @@
 // Automatisch erzeugt von tools/build-sw.mjs – nicht von Hand bearbeiten.
 // Hält alle App-Dateien im Gerät vor, damit die Kasse ohne Internet startet.
-const VERSION = '32b2a08510d6';
+const VERSION = 'ada9ad7ba617';
 const CACHE = 'kasse-' + VERSION;
 const FILES = [
   "./",

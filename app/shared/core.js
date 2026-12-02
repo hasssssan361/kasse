@@ -49,7 +49,7 @@ function getWorker() {
 
 // Versionsnummer der App – wird auf dem Anmeldebildschirm und im Admin-Bereich angezeigt,
 // damit man nach einem Update sieht, dass die neue Version läuft. Bei jeder Veröffentlichung erhöhen.
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.1.0';
 
 // Offline-Betrieb: Service Worker registrieren (liegt im Hauptordner der App)
 export function registerOffline() {
@@ -152,6 +152,20 @@ export async function licenseGate(api) {
   // Neues Gerät: einmalig eigene Admin-Zugangsdaten festlegen
   if (st.setup_required) await showSetupScreen(api);
   return st;
+}
+
+// Warnung vor Lizenzablauf: ab 14 Tagen vorher (nur bei befristeten Lizenzen)
+export const LICENSE_WARN_DAYS = 14;
+export function licenseWarning(st, today = todayStr()) {
+  if (!st?.licensed || !st.expires) return null;
+  const days = Math.round((Date.parse(st.expires) - Date.parse(today)) / 86400000);
+  if (days > LICENSE_WARN_DAYS) return null;
+  const when = days <= 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen`;
+  return {
+    days,
+    urgent: days <= 3,
+    text: `Die Lizenz dieses Geräts läuft ${when} ab (am ${String(st.expires).split('-').reverse().join('.')}). Danach ist die Kasse gesperrt, bis ein neuer Freischaltcode eingegeben wird – die Daten bleiben erhalten.`,
+  };
 }
 
 let setupScreen = null;

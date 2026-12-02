@@ -13,6 +13,14 @@ export async function makeCode(deviceId, business = 'Testbetrieb', expires = nul
   return `${p}.${base64url(sig)}`;
 }
 
+// Beliebige Nutzdaten unterschreiben (z. B. Notfall-Code { k:'reset', d, n })
+export async function signPayload(obj) {
+  const p = encodePayload(obj);
+  const sig = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(p)));
+  return `${p}.${base64url(sig)}`;
+}
+export const makeResetCode = (deviceId, requestNo) => signPayload({ v: 1, k: 'reset', d: deviceId, n: requestNo, t: '2026-12-02' });
+
 // Gerät im Test freischalten; call(method, path, body) wie in den Tests
 export async function activateDevice(call) {
   const st = await call('GET', '/api/license');

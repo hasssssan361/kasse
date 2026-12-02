@@ -9,7 +9,7 @@ import * as rep from './reports.js';
 import * as adm from './manage.js';
 import { logEvent, verifyIntegrity, lastAuditHash, createAnchor } from './audit.js';
 import { toCsv, toPdf, pdfTable } from './export.js';
-import { ensureBaseData, setupRequired, completeSetup } from './seed.js';
+import { ensureBaseData, setupRequired, completeSetup, pinResetCheck, pinReset } from './seed.js';
 import * as lic from './license.js';
 import * as xfer from './transfer.js';
 export { subscribe } from './events.js';
@@ -29,7 +29,7 @@ const TYPE_LABEL = {
   TABLE_CREATED: 'Tisch angelegt', TABLE_UPDATED: 'Tisch geändert', USER_CREATED: 'Benutzer angelegt', USER_UPDATED: 'Benutzer geändert',
   PIN_CHANGED: 'PIN geändert', ROLE_UPDATED: 'Rechte geändert', SETTINGS_UPDATED: 'Einstellungen geändert', ALERT_ACKNOWLEDGED: 'Warnung geprüft',
   EXPORT_CREATED: 'Export erstellt', INTEGRITY_CHECK: 'Integritätsprüfung', BACKUP_CREATED: 'Sicherung erstellt', ANCHOR_CREATED: 'Sicherungsanker',
-  SYSTEM_START: 'App gestartet', DEMO_DATA_CREATED: 'Beispieldaten angelegt', ARTICLES_IMPORTED: 'Artikelliste übernommen', PLAN_UPDATED: 'Tischplan geändert', GUEST_NAME_SET: 'Gästename am Tisch', LICENSE_ACTIVATED: 'Gerät freigeschaltet', SETUP_COMPLETED: 'Ersteinrichtung abgeschlossen', MASTER_IMPORTED: 'Stammdaten übernommen', MASTER_EXPORTED: 'Stammdaten exportiert', CLOSING_DELETED: 'Tagesabschluss gelöscht',
+  SYSTEM_START: 'App gestartet', DEMO_DATA_CREATED: 'Beispieldaten angelegt', ARTICLES_IMPORTED: 'Artikelliste übernommen', PLAN_UPDATED: 'Tischplan geändert', GUEST_NAME_SET: 'Gästename am Tisch', LICENSE_ACTIVATED: 'Gerät freigeschaltet', SETUP_COMPLETED: 'Ersteinrichtung abgeschlossen', ADMIN_PIN_RESET: 'Admin-PIN per Notfall-Code zurückgesetzt', MASTER_IMPORTED: 'Stammdaten übernommen', MASTER_EXPORTED: 'Stammdaten exportiert', CLOSING_DELETED: 'Tagesabschluss gelöscht',
 };
 export { TYPE_LABEL };
 
@@ -47,6 +47,10 @@ r('GET', '/api/license', null, async () => { const s = lic.publicStatus(await li
 r('POST', '/api/license', null, async (_a, _p, _q, b) => ({ ...(await lic.activate(b.code)), setup_required: setupRequired() }));
 // Ersteinrichtung: einmalig eigene Admin-Zugangsdaten festlegen (erst nach der Freischaltung möglich)
 r('POST', '/api/setup', null, (_a, _p, _q, b) => completeSetup(b));
+// Admin-PIN vergessen: Gerätekennung + Anfragenummer anzeigen, Notfall-Code prüfen, neue PIN setzen
+r('GET', '/api/pin-reset', null, () => ({ device_id: lic.deviceId(), request_no: lic.resetRequestNo() }));
+r('POST', '/api/pin-reset/check', null, (_a, _p, _q, b) => pinResetCheck(b.code));
+r('POST', '/api/pin-reset', null, (_a, _p, _q, b) => pinReset(b));
 r('POST', '/api/login', null, (_a, _p, _q, b) => auth.login(b));
 r('POST', '/api/logout', 'any', (a, _p, _q, b) => { auth.logout(a, b.reason); return { ok: true }; });
 r('GET', '/api/me', 'any', (a) => ({ user: a.user, permissions: a.permissions, kind: a.session.kind, settings: publicSettings() }));

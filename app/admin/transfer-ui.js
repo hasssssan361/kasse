@@ -41,7 +41,7 @@ export async function deviceTab(box, { api, canEdit, reload }) {
     modal({ title: 'Freischaltcode eingeben', body, actions: [{ label: 'Abbrechen' }, { label: 'Freischalten', kind: 'primary', onClick: async () => {
       const raw = $('#lc', body).value.trim();
       const r = await api.raw('POST', '/api/license', { code: extractLicenseCode(raw) || raw });
-      toast(`Freigeschaltet für ${r.body.business}`, 'ok'); reload();
+      toast(`Freigeschaltet für ${r.body.business}`, 'ok'); setTimeout(() => location.reload(), 900); // Ablauf-Hinweis neu bewerten
     } }] });
   });
 
